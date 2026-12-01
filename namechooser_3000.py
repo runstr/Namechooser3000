@@ -7,6 +7,7 @@
 #  More detail on the physics here: qrng.anu.edu.au
 #################################################################################################
 
+import os
 import sys
 import time
 import json
@@ -16,15 +17,15 @@ import subprocess
 import RPi.GPIO as GPIO
 from urllib import urlencode
 
-from urllib2 import urlopen
+from urllib2 import Request, urlopen
 
 # Only as backup due to unstable wifi-connection
 import random
 
 choose_name_button_pin = 37
 save_name_button_pin = 36
-URL = 'https://qrng.anu.edu.au/API/jsonI.php'
-# TODO: In the future, this will be deprecated. Migrate to: https://quantumnumbers.anu.edu.au/
+URL = 'https://api.quantumnumbers.anu.edu.au'
+API_KEY = os.environ.get('NAMECHOOSER_API_KEY', 'not_set')
 
 GPIO.setmode(GPIO.BOARD)
 GPIO.setup(choose_name_button_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
@@ -54,14 +55,19 @@ def get_random_number():
     global numbers, keep_checking, error_message
     if numbers:
         return
+    # curl -X GET -H "x-api-key:${API_KEY}" "${API_URL}?length=[array length]&type=[data type]&size=[block size]"
     url = URL + '?' + urlencode({
         'type': 'uint16',
         'length': 30,
         'size': 1,
     })
+    headers = {
+        'x-api-key': API_KEY
+    }
     try:
         keep_checking = True
-        data = urlopen(url, timeout=5).read()
+        req = Request(url, headers=headers)
+        data = urlopen(req, timeout=5).read()
         data = json.loads(data)
         assert data['success'] is True
         numbers = data['data']
